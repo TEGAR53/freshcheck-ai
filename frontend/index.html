@@ -3,340 +3,977 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FreshCheck AI — Monitoring Kesegaran Buah AIoT</title>
+  <title>FreshCheck AI: Pemantauan Kondisi Penyimpanan Buah</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("freshcheck_theme");
+        if (saved === "dark" || saved === "light") {
+          document.documentElement.dataset.theme = saved;
+        } else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+          document.documentElement.dataset.theme = "dark";
+        } else {
+          document.documentElement.dataset.theme = "light";
+        }
+      } catch (e) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
-          },
-        },
-      },
-    };
-  </script>
-  <style>
-    body {
-      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-    }
-    @keyframes softPulse {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.38); }
-      50% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
-    }
-    .alert-pulse {
-      animation: softPulse 1.8s infinite;
-    }
-  </style>
+  <link rel="stylesheet" href="/static/styles.css" />
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+<body class="antialiased min-h-screen flex flex-col">
 
-  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200/80 shadow-xs">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-sm">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-            </svg>
-          </div>
-          <div>
-            <div class="flex items-center gap-2">
-              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">FreshCheck AI</h1>
-              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                AIoT ESP32
-              </span>
+  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
+
+  <!-- HEADER DAN NAVIGASI UTAMA -->
+  <header class="fc-header sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 space-y-3">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="fc-brand-mark w-10 h-10 flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M14 14.76V5a2 2 0 10-4 0v9.76a4 4 0 104 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 17a1 1 0 100-2 1 1 0 000 2z" />
+              </svg>
             </div>
-            <p class="text-xs text-slate-500">Sistem Monitoring Kesegaran Buah Real-Time</p>
-          </div>
-        </div>
-
-        <div id="deviceStatusBadgeMobile" class="md:hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-          <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span>Offline</span>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
-        <div class="flex items-center gap-2 bg-slate-100/90 px-3 py-1.5 rounded-xl border border-slate-200/80 flex-1 sm:flex-initial">
-          <label for="fruitSelect" class="text-xs font-semibold text-slate-600 whitespace-nowrap">Jenis Buah:</label>
-          <select id="fruitSelect" class="bg-transparent text-xs sm:text-sm font-bold text-slate-800 focus:outline-none cursor-pointer w-full sm:w-auto">
-            <option value="umum">Umum</option>
-            <option value="pisang">Pisang</option>
-            <option value="apel">Apel</option>
-            <option value="stroberi">Stroberi</option>
-          </select>
-        </div>
-
-        <div id="deviceStatusBadge" class="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-          <span id="deviceStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
-          <span id="deviceStatusText">Alat Offline</span>
-          <span id="lastUpdateText" class="text-[11px] font-normal text-slate-500 border-l border-slate-300 pl-2">Belum ada data</span>
-        </div>
-      </div>
-    </div>
-  </header>
-
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
-
-    <div id="criticalAlertBanner" class="hidden rounded-2xl bg-red-600 text-white p-4 sm:p-5 shadow-lg alert-pulse border border-red-500">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div class="flex items-start sm:items-center gap-3.5">
-          <div class="p-2.5 rounded-xl bg-white/15 shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <div>
-            <p class="font-extrabold text-sm sm:text-base tracking-wide uppercase">Peringatan Kritis: Buah Terdeteksi TIDAK SEGAR!</p>
-            <p class="text-xs sm:text-sm text-red-100 mt-0.5">
-              Buzzer ESP32 aktif (4000 Hz) & LED Merah menyala. Segera periksa, pisahkan buah yang membusuk, dan lakukan penanganan.
-            </p>
-          </div>
-        </div>
-        <span class="inline-flex items-center self-start sm:self-center px-3 py-1 rounded-lg bg-white/20 text-xs font-bold whitespace-nowrap">
-          Status Kritis
-        </span>
-      </div>
-    </div>
-
-    <section id="mainStatusBanner" class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5 sm:p-6 transition-colors duration-300">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <div class="lg:col-span-7 flex flex-col sm:flex-row sm:items-center gap-4">
-          <div id="statusIconBox" class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-9 h-9" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-          </div>
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Status Kesegaran Saat Ini</span>
-              <span id="fruitPill" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">Buah Umum</span>
-            </div>
-            <h2 id="mainStatusText" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-800 mt-1">
-              MENUNGGU DATA
-            </h2>
-            <p id="mainStatusSubtext" class="text-sm text-slate-500 mt-1">
-              Hubungkan ESP32 ke server atau tekan tombol Simulasi Data di bawah untuk memulai monitoring.
-            </p>
-          </div>
-        </div>
-
-        <div class="lg:col-span-5 bg-slate-50/90 rounded-2xl p-4 sm:p-5 border border-slate-200/80">
-          <div class="flex items-end justify-between mb-2">
             <div>
-              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Skor Kesegaran</p>
-              <p class="text-xs text-slate-400 mt-0.5">Skala 0 – 100%</p>
-            </div>
-            <div class="text-right">
-              <span id="scoreValue" class="text-4xl font-extrabold text-slate-800">--</span>
-              <span class="text-lg font-bold text-slate-500">%</span>
-            </div>
-          </div>
-          <div class="w-full h-3.5 bg-slate-200 rounded-full overflow-hidden">
-            <div id="scoreProgressBar" class="h-full rounded-full bg-slate-400 transition-all duration-500" style="width: 0%"></div>
-          </div>
-          <div class="flex justify-between text-[11px] font-medium text-slate-400 mt-2">
-            <span>0% (Tidak Segar)</span>
-            <span>45% (Waspada)</span>
-            <span>75%+ (Segar)</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section aria-label="Kartu Monitoring Sensor Real-Time" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-      <article class="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Suhu Udara</span>
-          <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-orange-50 text-orange-700 border border-orange-200">DHT22 • D4</span>
-        </div>
-        <div class="mt-3 flex items-baseline gap-1.5">
-          <span id="cardSuhuUdara" class="text-3xl font-extrabold text-slate-900">--</span>
-          <span class="text-base font-semibold text-slate-500">°C</span>
-        </div>
-        <p id="cardSuhuUdaraNote" class="text-xs text-slate-500 mt-2">Batas ideal ruang: &le; 28 °C</p>
-      </article>
-
-      <article class="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Kelembapan (RH)</span>
-          <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sky-50 text-sky-700 border border-sky-200">DHT22 • D4</span>
-        </div>
-        <div class="mt-3 flex items-baseline gap-1.5">
-          <span id="cardKelembapan" class="text-3xl font-extrabold text-slate-900">--</span>
-          <span class="text-base font-semibold text-slate-500">%</span>
-        </div>
-        <p id="cardKelembapanNote" class="text-xs text-slate-500 mt-2">Rentang ideal: 40 – 75%</p>
-      </article>
-
-      <article class="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Suhu Buah Langsung</span>
-          <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">DS18B20 • D18</span>
-        </div>
-        <div class="mt-3 flex items-baseline gap-1.5">
-          <span id="cardSuhuBuah" class="text-3xl font-extrabold text-slate-900">--</span>
-          <span class="text-base font-semibold text-slate-500">°C</span>
-        </div>
-        <p id="cardSuhuBuahNote" class="text-xs text-slate-500 mt-2">Batas aman buah: &le; 28 °C</p>
-      </article>
-
-      <article id="cardSelisihBox" class="rounded-2xl bg-white border border-slate-200 p-5 shadow-sm hover:shadow-md transition-shadow">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Selisih Suhu (&Delta;T)</span>
-          <span id="fermentationBadge" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">Normal</span>
-        </div>
-        <div class="mt-3 flex items-baseline gap-1.5">
-          <span id="cardSelisihSuhu" class="text-3xl font-extrabold text-slate-900">--</span>
-          <span class="text-base font-semibold text-slate-500">°C</span>
-        </div>
-        <p id="cardSelisihNote" class="text-xs text-slate-500 mt-2">Indikator fermentasi jika &gt; 1.5 °C</p>
-      </article>
-    </section>
-
-    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <div class="lg:col-span-5 rounded-2xl bg-white border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col justify-between space-y-5">
-        <div class="space-y-4">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-                </svg>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="fc-text-primary text-lg sm:text-xl font-extrabold tracking-tight">FreshCheck AI</h1>
+                <span id="navModeBadge" class="fc-tag fc-tag-segar">MODE LIVE</span>
               </div>
-              <div>
-                <h3 class="text-base font-bold text-slate-900">Analisis FreshCheck AI</h3>
-                <p class="text-xs text-slate-500">Deteksi anomali &amp; estimasi masa simpan</p>
-              </div>
+              <p class="fc-text-secondary text-xs">Instrumen pemantauan suhu, kelembapan, dan kondisi penyimpanan buah</p>
             </div>
-            <span id="aiFermentationLevel" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 text-slate-600">
-              Menunggu
-            </span>
           </div>
 
-          <div class="rounded-xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200/80 p-4">
-            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Estimasi Sisa Masa Simpan</p>
-            <p id="aiEstimasiSimpan" class="text-xl font-extrabold text-emerald-950 mt-1">--</p>
-          </div>
-
-          <div>
-            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">Analisis Kondisi Saat Ini</h4>
-            <p id="aiAnalisisKondisi" class="text-sm text-slate-700 leading-relaxed bg-slate-50 rounded-xl p-3.5 border border-slate-200/70">
-              Belum ada pembacaan sensor untuk dianalisis.
-            </p>
-          </div>
-
-          <div>
-            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Saran Tindakan Otomatis</h4>
-            <ul id="aiSaranList" class="space-y-2 text-sm text-slate-700">
-              <li class="flex items-start gap-2 text-slate-500">
-                <span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
-                <span>Kirim data dari ESP32 atau jalankan simulasi untuk melihat rekomendasi tindakan.</span>
-              </li>
-            </ul>
+          <div id="deviceStatusBadgeMobile" class="lg:hidden fc-tag fc-tag-neutral fc-tabular">
+            <span class="w-2 h-2 rounded-sm bg-current" aria-hidden="true"></span>
+            <span>OFFLINE</span>
           </div>
         </div>
 
-        <div class="pt-4 border-t border-slate-100 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
-          <span>Standar <strong id="profileNameLabel" class="text-slate-700">Buah Umum</strong>:</span>
-          <div class="flex flex-wrap gap-2">
-            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">Suhu Ideal: <strong id="profileTempIdeal">10 – 25 °C</strong></span>
-            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">RH Ideal: <strong id="profileRhIdeal">55 – 75 %</strong></span>
-          </div>
-        </div>
-      </div>
-
-      <div class="lg:col-span-7 rounded-2xl bg-white border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <div>
-            <h3 class="text-base font-bold text-slate-900">Grafik Tren Sensor Real-Time</h3>
-            <p class="text-xs text-slate-500">Menampilkan hingga 30 pembacaan terbaru (auto-refresh setiap 2 detik)</p>
-          </div>
-          <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 self-start sm:self-center">
-            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-            Live 2s
-          </span>
-        </div>
-        <div class="relative flex-1 min-h-[290px] sm:min-h-[340px]">
-          <canvas id="sensorChart"></canvas>
-        </div>
-      </div>
-    </section>
-
-    <section class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
-      <div class="p-5 sm:p-6 border-b border-slate-200 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-        <div>
-          <h3 class="text-base font-bold text-slate-900">Riwayat Pembacaan &amp; Kontrol Demo</h3>
-          <p class="text-xs text-slate-500 mt-0.5">Menampilkan 15 data terakhir dari SQLite. Gunakan simulasi jika ESP32 belum terhubung.</p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 px-2">Simulasi Data:</span>
-            <button type="button" onclick="simulateData('segar')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition cursor-pointer">
-              Segar
-            </button>
-            <button type="button" onclick="simulateData('waspada')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white transition cursor-pointer">
-              Waspada
-            </button>
-            <button type="button" onclick="simulateData('tidak_segar')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 hover:bg-red-700 text-white transition cursor-pointer">
-              Tidak Segar
-            </button>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex items-center gap-2 flex-1 sm:flex-initial">
+            <label for="fruitSelect" class="fc-text-secondary text-xs font-semibold whitespace-nowrap">Profil Aktif</label>
+            <select id="fruitSelect" class="fc-select font-bold w-full sm:w-auto">
+              <option value="umum">Buah Umum</option>
+            </select>
           </div>
 
-          <a href="/api/export" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white transition">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-            </svg>
-            Export CSV
-          </a>
+          <div id="deviceStatusBadge" class="hidden lg:inline-flex fc-tag fc-tag-neutral fc-tabular min-h-[44px]">
+            <span id="deviceStatusDot" class="w-2.5 h-2.5 rounded-sm bg-current" aria-hidden="true"></span>
+            <span id="deviceStatusText">ESP32 OFFLINE</span>
+            <span id="lastUpdateText" class="font-normal opacity-90 border-l border-current pl-2">Belum ada data</span>
+          </div>
 
-          <button type="button" onclick="resetHistory()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-white hover:bg-red-50 text-red-600 border border-red-200 transition cursor-pointer">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-            </svg>
-            Reset Data
+          <button id="themeToggleBtn" type="button" aria-pressed="false" aria-label="Beralih ke mode gelap" class="fc-btn fc-btn-secondary">
+            <span id="themeToggleLabel">Mode Gelap</span>
           </button>
         </div>
       </div>
 
-      <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              <th class="py-3 px-4">Waktu</th>
-              <th class="py-3 px-4">Suhu Udara</th>
-              <th class="py-3 px-4">Kelembapan</th>
-              <th class="py-3 px-4">Suhu Buah</th>
-              <th class="py-3 px-4">Selisih (&Delta;T)</th>
-              <th class="py-3 px-4">Skor</th>
-              <th class="py-3 px-4">Status</th>
-              <th class="py-3 px-4">Estimasi Simpan</th>
-            </tr>
-          </thead>
-          <tbody id="historyTableBody" class="divide-y divide-slate-100 text-sm">
-            <tr>
-              <td colspan="8" class="py-8 px-4 text-center text-slate-400">
-                Belum ada riwayat pembacaan sensor.
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <!-- ARIA TABLIST NAVIGASI -->
+      <nav role="tablist" aria-label="Navigasi utama" class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button type="button" role="tab" id="tab-dashboard" aria-controls="panel-dashboard" aria-selected="true" tabindex="0" data-tab-btn="dashboard" class="fc-tab">
+          Dashboard
+        </button>
+        <button type="button" role="tab" id="tab-analytics" aria-controls="panel-analytics" aria-selected="false" tabindex="-1" data-tab-btn="analytics" class="fc-tab">
+          Analitik
+        </button>
+        <button type="button" role="tab" id="tab-profiles" aria-controls="panel-profiles" aria-selected="false" tabindex="-1" data-tab-btn="profiles" class="fc-tab">
+          Profil Buah
+        </button>
+        <button type="button" role="tab" id="tab-alerts" aria-controls="panel-alerts" aria-selected="false" tabindex="-1" data-tab-btn="alerts" class="fc-tab">
+          <span>Peringatan</span>
+          <span id="navAlertBadge" class="hidden fc-tag fc-tag-kritis-solid fc-tabular">0</span>
+        </button>
+        <button type="button" role="tab" id="tab-reports" aria-controls="panel-reports" aria-selected="false" tabindex="-1" data-tab-btn="reports" class="fc-tab">
+          Laporan
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main-content" tabindex="-1" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+
+    <!-- LOADING & ERROR STATES GLOBAL (R-27) -->
+    <div id="dashboardLoadingBanner" aria-live="polite" class="hidden fc-panel fc-inset p-3.5 text-xs sm:text-sm font-semibold fc-text-secondary">
+      Memuat data telemetri terbaru dan status perangkat dari server...
+    </div>
+
+    <div id="dashboardErrorBanner" role="alert" class="hidden fc-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background-color: var(--kritis-bg); border-color: var(--kritis-btn-bg); color: var(--kritis-ink);">
+      <div class="text-xs sm:text-sm">
+        <strong class="font-bold">Gagal mengambil data dari server:</strong>
+        <span id="dashboardErrorText">Periksa apakah server FastAPI sedang berjalan pada port 8000.</span>
       </div>
-    </section>
+      <button id="dashboardRetryBtn" type="button" class="fc-btn fc-btn-danger shrink-0">Coba Lagi</button>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- PANEL 1: DASHBOARD TELEMETRI & KESEHATAN PERANGKAT               -->
+    <!-- ================================================================ -->
+    <div id="panel-dashboard" role="tabpanel" aria-labelledby="tab-dashboard" data-tab-panel="dashboard" class="space-y-6">
+
+      <!-- Banner Mode Simulasi -->
+      <div id="simulationModeBanner" class="hidden fc-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background-color: var(--sim-bg); border-color: var(--sim-border); color: var(--sim-ink);">
+        <div class="flex items-start sm:items-center gap-3">
+          <span class="fc-tag fc-tag-sim shrink-0">MODE SIMULASI</span>
+          <p class="text-xs sm:text-sm">
+            Anda sedang melihat data simulasi demonstrasi. Data ini tersimpan terpisah di <code class="font-mono font-semibold">simulation_logs</code> dan tidak memengaruhi data LIVE, perangkat ESP32, peringatan, analitik, maupun laporan.
+          </p>
+        </div>
+        <button id="backToLiveBtn" type="button" class="fc-btn fc-btn-primary shrink-0">
+          Kembali ke Mode LIVE
+        </button>
+      </div>
+
+      <!-- Kartu Putusan Kondisi & Skor Kalibrasi (Motif Identitas) -->
+      <section id="mainStatusBanner" aria-label="Status kondisi buah saat ini" class="fc-panel fc-verdict p-5 sm:p-6 space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div class="lg:col-span-7 flex flex-col sm:flex-row sm:items-center gap-4">
+            <div id="statusIconBox" class="w-16 h-16 rounded-xl fc-inset fc-text-secondary flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-semibold fc-text-secondary">Status kondisi saat ini</span>
+                <span id="fruitPill" class="fc-tag fc-tag-neutral">Buah Umum</span>
+              </div>
+              <h2 id="mainStatusText" class="fc-text-primary text-3xl sm:text-4xl font-extrabold tracking-tight mt-1">
+                MENUNGGU DATA
+              </h2>
+              <p id="mainStatusSubtext" class="fc-text-secondary text-sm mt-1">
+                Menunggu data LIVE dari ESP32 atau gunakan tombol Simulasi Data untuk demo terpisah.
+              </p>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 fc-inset p-4 sm:p-5">
+            <div class="flex items-end justify-between mb-2">
+              <div>
+                <p class="text-xs font-bold fc-text-secondary">Skor Kondisi Lingkungan</p>
+                <p class="text-xs fc-text-secondary mt-0.5">Skala terkalibrasi (0 sampai 100%)</p>
+              </div>
+              <div class="text-right fc-tabular">
+                <span id="scoreValue" class="text-4xl font-extrabold fc-text-primary">--</span>
+                <span class="text-lg font-bold fc-text-secondary">%</span>
+              </div>
+            </div>
+            <div class="fc-progress-track">
+              <div id="scoreProgressBar" class="fc-progress-fill" style="width: 0%; background-color: var(--border-control);"></div>
+            </div>
+            <div class="flex justify-between text-xs font-medium fc-text-secondary fc-tabular mt-2">
+              <span>0% Kritis</span>
+              <span>45% Waspada</span>
+              <span>75% Segar</span>
+              <span>100%</span>
+            </div>
+            <div id="scoreBreakdownPills" class="flex flex-wrap gap-1.5 mt-3 text-xs fc-tabular"></div>
+          </div>
+        </div>
+
+        <!-- Peringatan Kritis di dalam panel putusan (tanpa menggeser tata letak di bawah) -->
+        <div id="criticalAlertBanner" role="alert" class="hidden rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background-color: var(--kritis-btn-bg); color: var(--kritis-btn-ink);">
+          <div class="flex items-start sm:items-center gap-3">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <div>
+              <p class="font-extrabold text-sm sm:text-base">Peringatan Kritis: Kondisi Lingkungan TIDAK SEGAR</p>
+              <p class="text-xs sm:text-sm mt-0.5">
+                Indikator merah aktif. Lakukan pemeriksaan fisik buah dan turunkan suhu penyimpanan.
+              </p>
+            </div>
+          </div>
+          <span class="fc-tag shrink-0" style="background-color: var(--bg-surface); color: var(--kritis-ink); border-color: var(--bg-surface);">
+            Status Kritis
+          </span>
+        </div>
+      </section>
+
+      <!-- GRID TELEMETRI ASIMETRIS (7:5) - Fokus utama pada Kondisi Termal Buah -->
+      <section aria-label="Pembacaan sensor real-time" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Blok Primer: Suhu Buah & Selisih Termal -->
+        <article class="lg:col-span-7 fc-panel p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold fc-text-primary">Kondisi Termal Permukaan Buah</h3>
+              <p class="text-xs fc-text-secondary">Metrik penentu utama kestabilan buah (sensor DS18B20 pada pin D18)</p>
+            </div>
+            <span class="fc-tag fc-tag-neutral">DS18B20 • D18</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="fc-inset p-4">
+              <span class="text-xs font-semibold fc-text-secondary">Suhu Permukaan Buah</span>
+              <div class="mt-2 flex items-baseline gap-1.5 fc-tabular">
+                <span id="cardSuhuBuah" class="text-4xl font-extrabold fc-text-primary">--</span>
+                <span class="text-base font-semibold fc-text-secondary">°C</span>
+              </div>
+              <p id="cardSuhuBuahNote" class="text-xs fc-text-secondary mt-2">Batas aman: &le; 28 °C</p>
+            </div>
+
+            <div id="cardSelisihBox" class="fc-inset p-4 transition-colors duration-150">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold fc-text-secondary">Selisih Suhu (&Delta;T)</span>
+                <span id="fermentationBadge" class="fc-tag fc-tag-neutral">Normal</span>
+              </div>
+              <div class="mt-2 flex items-baseline gap-1.5 fc-tabular">
+                <span id="cardSelisihSuhu" class="text-4xl font-extrabold fc-text-primary">--</span>
+                <span class="text-base font-semibold fc-text-secondary">°C</span>
+              </div>
+              <p id="cardSelisihNote" class="text-xs fc-text-secondary mt-2">
+                <span id="cardSelisihNoteDefault">Ambang selisih profil: &gt; 1.5 °C</span>
+              </p>
+            </div>
+          </div>
+        </article>
+
+        <!-- Blok Sekunder: Lingkungan Udara Ruang -->
+        <article class="lg:col-span-5 fc-panel p-5 sm:p-6 flex flex-col justify-between gap-5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-extrabold fc-text-primary">Lingkungan Ruang Simpan</h3>
+              <p class="text-xs fc-text-secondary">Konteks udara sekitar (sensor DHT22 pada pin D4)</p>
+            </div>
+            <span class="fc-tag fc-tag-neutral">DHT22 • D4</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-4">
+            <div class="fc-inset p-4">
+              <span class="text-xs font-semibold fc-text-secondary">Suhu Udara</span>
+              <div class="mt-2 flex items-baseline gap-1.5 fc-tabular">
+                <span id="cardSuhuUdara" class="text-3xl font-extrabold fc-text-primary">--</span>
+                <span class="text-base font-semibold fc-text-secondary">°C</span>
+              </div>
+              <p id="cardSuhuUdaraNote" class="text-xs fc-text-secondary mt-2">Ideal 10-25 °C • Maks aman 28 °C</p>
+            </div>
+
+            <div class="fc-inset p-4">
+              <span class="text-xs font-semibold fc-text-secondary">Kelembapan Relatif</span>
+              <div class="mt-2 flex items-baseline gap-1.5 fc-tabular">
+                <span id="cardKelembapan" class="text-3xl font-extrabold fc-text-primary">--</span>
+                <span class="text-base font-semibold fc-text-secondary">%</span>
+              </div>
+              <p id="cardKelembapanNote" class="text-xs fc-text-secondary mt-2">Rentang profil: 40 - 75%</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- PANEL KESEHATAN PERANGKAT -->
+      <section aria-label="Pemantauan kesehatan perangkat" class="fc-panel p-5 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b" style="border-color: var(--border-subtle);">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-lg fc-inset flex items-center justify-center shrink-0" style="color: var(--segar-ink);" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+              </svg>
+            </div>
+            <div>
+              <h3 class="text-base font-bold fc-text-primary">Kesehatan Perangkat IoT</h3>
+              <p class="text-xs fc-text-secondary">Status koneksi ESP32, diagnostik sensor DHT22 dan DS18B20, serta catatan transmisi aktual</p>
+            </div>
+          </div>
+          <span id="dhConnectionBadge" class="fc-tag fc-tag-neutral self-start sm:self-center">
+            <span class="w-2 h-2 rounded-sm bg-current" aria-hidden="true"></span>OFFLINE
+          </span>
+        </div>
+
+        <div id="dhErrorBanner" role="alert" class="hidden mt-4 rounded-lg px-3.5 py-2.5 text-xs font-medium" style="background-color: var(--kritis-bg); border: 1px solid var(--kritis-btn-bg); color: var(--kritis-ink);">
+          <strong>Diagnostik Terakhir:</strong> <span id="dhErrorMessage"></span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mt-4 text-xs">
+          <div class="fc-inset p-3.5 space-y-1.5">
+            <span class="font-bold fc-text-secondary">Informasi Perangkat</span>
+            <p class="font-bold fc-text-primary text-sm" id="dhDeviceName">FreshCheck ESP32 DevKit V1</p>
+            <p class="fc-text-secondary">ID: <code id="dhDeviceId" class="font-mono font-semibold fc-text-primary">esp32-freshcheck-01</code></p>
+            <p class="fc-text-secondary">Firmware: <span id="dhFirmware" class="fc-tabular">Belum dilaporkan</span></p>
+          </div>
+
+          <div class="fc-inset p-3.5 space-y-2">
+            <span class="font-bold fc-text-secondary block">Status Sensor</span>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold fc-text-primary">DHT22 (Udara &amp; RH)</span>
+              <span id="dhDhtStatus" class="fc-tag fc-tag-neutral">No Data</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold fc-text-primary">DS18B20 (Suhu Buah)</span>
+              <span id="dhDsStatus" class="fc-tag fc-tag-neutral">No Data</span>
+            </div>
+          </div>
+
+          <div class="fc-inset p-3.5 space-y-1.5">
+            <span class="font-bold fc-text-secondary">Data Terakhir Diterima</span>
+            <p class="font-bold fc-text-primary text-sm fc-tabular" id="dhLastReceived">Belum ada data</p>
+            <p class="fc-text-secondary fc-tabular" id="dhLastElapsed">Menunggu paket pertama dari ESP32</p>
+          </div>
+
+          <div class="fc-inset p-3.5 space-y-1.5">
+            <span class="font-bold fc-text-secondary">Transmisi Data</span>
+            <p class="font-bold fc-text-primary text-sm" id="dhTxStatus">Belum Ada Transmisi</p>
+            <p class="fc-text-secondary fc-tabular">Interval: <span id="dhTxInterval">Target 2s</span></p>
+            <p class="fc-text-secondary fc-tabular">Paket: <span id="dhPacketStats">0 valid / 0 error</span></p>
+            <p class="text-xs fc-text-secondary" id="dhRssiNote">RSSI Wi-Fi belum dikirim oleh firmware.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ANALISIS BERBASIS ATURAN & GRAFIK TREN REAL-TIME -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-5 fc-panel p-5 sm:p-6 flex flex-col justify-between space-y-5">
+          <div class="space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-lg fc-inset flex items-center justify-center shrink-0" style="color: var(--brand);" aria-hidden="true">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 13h2l2.5-6 4 10 2.5-6 2 2h5" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="text-base font-bold fc-text-primary">Analisis Berbasis Aturan</h3>
+                  <p class="text-xs fc-text-secondary">Evaluasi anomali termal dan estimasi simpan</p>
+                </div>
+              </div>
+              <span id="aiFermentationLevel" class="fc-tag fc-tag-neutral">Menunggu</span>
+            </div>
+
+            <div class="rounded-lg p-4" style="background-color: var(--segar-bg); border: 1px solid var(--segar-border);">
+              <p class="text-xs font-bold" style="color: var(--segar-ink);">Estimasi Sisa Masa Simpan</p>
+              <p id="aiEstimasiSimpan" class="text-lg sm:text-xl font-extrabold fc-tabular mt-1" style="color: var(--segar-ink);">--</p>
+            </div>
+
+            <div>
+              <h4 class="text-xs font-bold fc-text-secondary mb-1.5">Analisis Kondisi Lingkungan</h4>
+              <p id="aiAnalisisKondisi" class="fc-inset text-sm fc-text-primary leading-relaxed p-3.5">
+                Belum ada pembacaan sensor untuk dianalisis.
+              </p>
+            </div>
+
+            <div>
+              <h4 class="text-xs font-bold fc-text-secondary mb-2">Saran Tindakan</h4>
+              <ul id="aiSaranList" class="space-y-2 text-sm fc-text-primary">
+                <li class="flex items-start gap-2 fc-text-secondary">
+                  <span class="mt-1.5 w-1.5 h-1.5 rounded-sm bg-current shrink-0" aria-hidden="true"></span>
+                  <span>Kirim data dari ESP32 atau jalankan simulasi untuk melihat rekomendasi tindakan.</span>
+                </li>
+              </ul>
+            </div>
+
+            <p id="aiDisclaimerText" class="text-xs rounded-lg p-3 leading-relaxed" style="background-color: var(--waspada-bg); border: 1px solid var(--waspada-ink); color: var(--waspada-ink);">
+              Hasil analisis merupakan estimasi rule-based berdasarkan parameter lingkungan, bukan sertifikasi keamanan pangan atau deteksi pembusukan secara biologis.
+            </p>
+          </div>
+
+          <div class="pt-4 border-t text-xs fc-text-secondary flex flex-wrap items-center justify-between gap-2" style="border-color: var(--border-subtle);">
+            <span>Parameter <strong id="profileNameLabel" class="fc-text-primary">Buah Umum</strong>:</span>
+            <div class="flex flex-wrap gap-2 fc-tabular">
+              <span class="fc-tag fc-tag-neutral">Suhu: <strong id="profileTempIdeal" class="fc-text-primary">10 - 25 °C</strong></span>
+              <span class="fc-tag fc-tag-neutral">RH: <strong id="profileRhIdeal" class="fc-text-primary">40 - 75 %</strong></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 fc-panel p-5 sm:p-6 flex flex-col">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+            <div>
+              <h3 class="text-base font-bold fc-text-primary">Bagaimana tren suhu dan kelembapan 30 pembacaan terakhir?</h3>
+              <p class="text-xs fc-text-secondary">Pembaruan instan melalui Server-Sent Events (SSE) saat data masuk</p>
+            </div>
+            <span id="realtimeModeBadge" class="fc-tag fc-tag-segar self-start sm:self-center">
+              <span class="w-2 h-2 rounded-sm bg-current" aria-hidden="true"></span>
+              <span id="realtimeModeBadgeText">Real-Time Push</span>
+            </span>
+          </div>
+          <div class="relative flex-1 min-h-[290px] sm:min-h-[340px]">
+            <canvas id="sensorChart" aria-label="Grafik tren suhu udara, suhu buah, dan kelembapan real-time" role="img"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- TABEL RIWAYAT DAN KONTROL SIMULASI -->
+      <section class="fc-panel overflow-hidden">
+        <div class="p-5 sm:p-6 border-b flex flex-col xl:flex-row xl:items-center justify-between gap-4" style="border-color: var(--border-subtle);">
+          <div>
+            <h3 class="text-base font-bold fc-text-primary">Riwayat Pembacaan &amp; Kontrol Simulasi</h3>
+            <p id="historyTableSubtitle" class="text-xs fc-text-secondary mt-0.5">Menampilkan 15 data sensor LIVE terakhir dari SQLite.</p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-1.5 fc-inset p-1.5">
+              <span class="text-xs font-bold fc-text-secondary px-2">Simulasi (Terpisah):</span>
+              <button type="button" onclick="simulateData('segar')" class="fc-btn fc-btn-primary">
+                Segar
+              </button>
+              <button type="button" onclick="simulateData('waspada')" class="fc-btn fc-btn-waspada">
+                Waspada
+              </button>
+              <button type="button" onclick="simulateData('tidak_segar')" class="fc-btn fc-btn-danger">
+                Tidak Segar
+              </button>
+            </div>
+
+            <a id="dashboardExportCsvBtn" href="/api/export?mode=live" class="fc-btn fc-btn-secondary">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              <span>Unduh CSV</span>
+            </a>
+
+            <button id="resetDataBtn" type="button" class="fc-btn fc-btn-danger-outline">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+              <span id="resetDataBtnLabel">Reset Data LIVE</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="fc-table w-full text-left border-collapse">
+            <thead>
+              <tr class="text-xs font-bold">
+                <th class="py-3 px-4">Waktu</th>
+                <th class="py-3 px-4">Suhu Udara</th>
+                <th class="py-3 px-4">Kelembapan</th>
+                <th class="py-3 px-4">Suhu Buah</th>
+                <th class="py-3 px-4">Selisih (&Delta;T)</th>
+                <th class="py-3 px-4">Skor</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4">Estimasi Simpan</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="text-sm fc-tabular">
+              <tr>
+                <td colspan="8" class="py-8 px-4 text-center fc-text-secondary">
+                  Belum ada riwayat pembacaan sensor LIVE dari ESP32.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- PANEL 2: ANALITIK PEMANTAUAN HISTORIS                            -->
+    <!-- ================================================================ -->
+    <div id="panel-analytics" role="tabpanel" aria-labelledby="tab-analytics" data-tab-panel="analytics" class="hidden space-y-6">
+      <section class="fc-panel p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-extrabold fc-text-primary">Analitik Pemantauan Historis</h2>
+          <p class="text-xs fc-text-secondary mt-0.5">Statistik dan tren historis dari data sensor LIVE (<code class="font-mono">sensor_logs</code>)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5 fc-inset p-1.5" role="group" aria-label="Pilih rentang waktu analitik">
+            <button type="button" data-analytics-range="1h" class="fc-btn fc-btn-secondary">1 Jam</button>
+            <button type="button" data-analytics-range="6h" class="fc-btn fc-btn-secondary">6 Jam</button>
+            <button type="button" data-analytics-range="24h" class="fc-btn fc-btn-primary">24 Jam</button>
+            <button type="button" data-analytics-range="7d" class="fc-btn fc-btn-secondary">7 Hari</button>
+          </div>
+          <span id="analyticsMetaBadge" class="fc-tag fc-tag-neutral fc-tabular">0 sampel</span>
+          <button id="analyticsRefreshBtn" type="button" class="fc-btn fc-btn-secondary">Muat Ulang</button>
+        </div>
+      </section>
+
+      <div id="analyticsLoadingState" aria-live="polite" class="hidden fc-panel fc-inset p-4 text-xs sm:text-sm font-semibold fc-text-secondary">
+        Memuat statistik dan grafik historis...
+      </div>
+
+      <div id="analyticsErrorState" role="alert" class="hidden fc-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background-color: var(--kritis-bg); border-color: var(--kritis-btn-bg); color: var(--kritis-ink);">
+        <span id="analyticsErrorText" class="text-xs sm:text-sm font-semibold">Gagal memuat data analitik.</span>
+        <button id="analyticsRetryBtn" type="button" class="fc-btn fc-btn-danger shrink-0">Coba Lagi</button>
+      </div>
+
+      <div id="analyticsEmptyState" class="hidden fc-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background-color: var(--waspada-bg); border-color: var(--waspada-ink); color: var(--waspada-ink);">
+        <p class="text-xs sm:text-sm">
+          Belum ada data sensor LIVE pada rentang waktu ini. Data simulasi tidak dimasukkan ke analitik. Hubungkan ESP32 atau pilih rentang waktu lebih panjang.
+        </p>
+        <button id="analyticsGoDashboardBtn" type="button" class="fc-btn fc-btn-secondary shrink-0">Lihat Dashboard</button>
+      </div>
+
+      <!-- 9 Kartu Statistik -->
+      <section aria-label="Statistik ringkasan periode" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 fc-tabular">
+        <div class="fc-panel p-4">
+          <span class="text-xs font-semibold fc-text-secondary">Rata-rata Suhu Udara</span>
+          <p id="statAvgTemp" class="text-xl font-extrabold fc-text-primary mt-1">--</p>
+        </div>
+        <div class="fc-panel p-4">
+          <span class="text-xs font-semibold fc-text-secondary">Suhu Maks / Min</span>
+          <p class="text-base font-extrabold fc-text-primary mt-1"><span id="statMaxTemp">--</span> / <span id="statMinTemp">--</span></p>
+        </div>
+        <div class="fc-panel p-4">
+          <span class="text-xs font-semibold fc-text-secondary">Rata-rata Kelembapan</span>
+          <p id="statAvgHum" class="text-xl font-extrabold fc-text-primary mt-1">--</p>
+        </div>
+        <div class="fc-panel p-4">
+          <span class="text-xs font-semibold fc-text-secondary">Kelembapan Maks / Min</span>
+          <p class="text-base font-extrabold fc-text-primary mt-1"><span id="statMaxHum">--</span> / <span id="statMinHum">--</span></p>
+        </div>
+        <div class="fc-panel p-4">
+          <span class="text-xs font-semibold fc-text-secondary">Rata-rata Skor Kondisi</span>
+          <p id="statAvgScore" class="text-xl font-extrabold mt-1" style="color: var(--segar-ink);">--</p>
+        </div>
+        <div class="fc-panel p-4 col-span-1 lg:col-span-2" style="background-color: var(--waspada-bg); border-color: var(--waspada-ink);">
+          <span class="text-xs font-bold" style="color: var(--waspada-ink);">Kejadian Status WASPADA</span>
+          <p id="statCountWaspada" class="text-2xl font-extrabold mt-1" style="color: var(--waspada-ink);">0</p>
+        </div>
+        <div class="fc-panel p-4 col-span-1 sm:col-span-2 lg:col-span-3" style="background-color: var(--kritis-bg); border-color: var(--kritis-btn-bg);">
+          <span class="text-xs font-bold" style="color: var(--kritis-ink);">Kejadian Status TIDAK SEGAR</span>
+          <p id="statCountTidakSegar" class="text-2xl font-extrabold mt-1" style="color: var(--kritis-ink);">0</p>
+        </div>
+      </section>
+
+      <!-- 4 Grafik Historis dengan judul berbentuk pertanyaan -->
+      <section id="analyticsChartsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-6 transition-opacity">
+        <div class="fc-panel p-5">
+          <h3 class="text-sm font-bold fc-text-primary mb-3">Bagaimana pergerakan suhu udara ruang?</h3>
+          <div class="h-64"><canvas id="analyticsTempChart" role="img" aria-label="Grafik riwayat suhu udara"></canvas></div>
+        </div>
+        <div class="fc-panel p-5">
+          <h3 class="text-sm font-bold fc-text-primary mb-3">Apakah kelembapan ruang melewati batas profil?</h3>
+          <div class="h-64"><canvas id="analyticsHumidityChart" role="img" aria-label="Grafik riwayat kelembapan"></canvas></div>
+        </div>
+        <div class="fc-panel p-5">
+          <h3 class="text-sm font-bold fc-text-primary mb-3">Apakah suhu permukaan buah melebihi batas aman?</h3>
+          <div class="h-64"><canvas id="analyticsFruitTempChart" role="img" aria-label="Grafik riwayat suhu permukaan buah"></canvas></div>
+        </div>
+        <div class="fc-panel p-5">
+          <h3 class="text-sm font-bold fc-text-primary mb-3">Bagaimana tren skor kondisi buah?</h3>
+          <div class="h-64"><canvas id="analyticsScoreChart" role="img" aria-label="Grafik riwayat skor kondisi"></canvas></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- PANEL 3: MANAJEMEN PROFIL BUAH                                   -->
+    <!-- ================================================================ -->
+    <div id="panel-profiles" role="tabpanel" aria-labelledby="tab-profiles" data-tab-panel="profiles" class="hidden space-y-6">
+      <section class="fc-panel p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-extrabold fc-text-primary">Manajemen Profil Buah</h2>
+          <p class="text-xs fc-text-secondary mt-0.5">Kelola parameter profil penyimpanan buah di SQLite. Profil aktif dipakai oleh analisis backend, peringatan, dan sinkronisasi ESP32.</p>
+        </div>
+        <button id="addProfileBtn" type="button" class="fc-btn fc-btn-primary shrink-0">
+          Tambah Profil Buah
+        </button>
+      </section>
+
+      <div class="fc-panel fc-inset px-4 py-3 text-xs fc-text-secondary">
+        <strong class="fc-text-primary">Catatan Konfigurasi:</strong> Parameter default profil buah merupakan konfigurasi aplikasi yang dapat disesuaikan untuk monitoring, bukan standar sertifikasi keamanan pangan.
+      </div>
+
+      <div id="profilesLoadingState" aria-live="polite" class="hidden fc-panel fc-inset p-4 text-xs sm:text-sm font-semibold fc-text-secondary">
+        Memuat daftar profil buah dari SQLite...
+      </div>
+
+      <div id="profilesErrorState" role="alert" class="hidden fc-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background-color: var(--kritis-bg); border-color: var(--kritis-btn-bg); color: var(--kritis-ink);">
+        <span id="profilesErrorText" class="text-xs sm:text-sm font-semibold">Gagal memuat daftar profil buah.</span>
+        <button id="profilesRetryBtn" type="button" class="fc-btn fc-btn-danger shrink-0">Coba Lagi</button>
+      </div>
+
+      <section id="profilesGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></section>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- PANEL 4: RIWAYAT PERINGATAN                                      -->
+    <!-- ================================================================ -->
+    <div id="panel-alerts" role="tabpanel" aria-labelledby="tab-alerts" data-tab-panel="alerts" class="hidden space-y-6">
+      <section class="fc-panel p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold fc-text-primary">Riwayat Peringatan</h2>
+            <p id="alertsSummaryText" class="text-xs fc-text-secondary fc-tabular mt-0.5">Memuat ringkasan peringatan...</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="alertMarkAllReadBtn" type="button" class="fc-btn fc-btn-primary">
+              Tandai Semua Dibaca
+            </button>
+            <button id="alertClearBtn" type="button" class="fc-btn fc-btn-danger-outline">
+              Hapus Riwayat
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 text-xs items-end">
+          <div>
+            <label for="alertFilterType" class="block font-semibold fc-text-secondary mb-1">Jenis Peringatan</label>
+            <select id="alertFilterType" class="fc-select w-full">
+              <option value="">Semua Jenis</option>
+              <option value="TEMPERATURE_TOO_HIGH">Suhu Terlalu Tinggi</option>
+              <option value="TEMPERATURE_TOO_LOW">Suhu Terlalu Rendah</option>
+              <option value="HUMIDITY_TOO_HIGH">Kelembapan Terlalu Tinggi</option>
+              <option value="HUMIDITY_TOO_LOW">Kelembapan Terlalu Rendah</option>
+              <option value="TEMPERATURE_ANOMALY">Anomali Selisih Suhu</option>
+              <option value="DEVICE_OFFLINE">Perangkat Offline</option>
+              <option value="SENSOR_NO_DATA">Sensor Tidak Mengirim Data</option>
+              <option value="STATUS_WASPADA">Status WASPADA</option>
+              <option value="STATUS_TIDAK_SEGAR">Status TIDAK SEGAR</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="alertFilterPriority" class="block font-semibold fc-text-secondary mb-1">Prioritas</label>
+            <select id="alertFilterPriority" class="fc-select w-full">
+              <option value="">Semua Prioritas</option>
+              <option value="CRITICAL">CRITICAL</option>
+              <option value="HIGH">HIGH</option>
+              <option value="MEDIUM">MEDIUM</option>
+              <option value="LOW">LOW</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="alertFilterStatus" class="block font-semibold fc-text-secondary mb-1">Status</label>
+            <select id="alertFilterStatus" class="fc-select w-full">
+              <option value="">Semua Status</option>
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="RESOLVED">RESOLVED</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="alertFilterRead" class="block font-semibold fc-text-secondary mb-1">Status Baca</label>
+            <select id="alertFilterRead" class="fc-select w-full">
+              <option value="">Semua Baca</option>
+              <option value="false">Belum Dibaca</option>
+              <option value="true">Sudah Dibaca</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="alertFilterDateFrom" class="block font-semibold fc-text-secondary mb-1">Dari Tanggal</label>
+            <input id="alertFilterDateFrom" type="date" class="fc-input w-full" />
+          </div>
+
+          <div>
+            <label for="alertFilterDateTo" class="block font-semibold fc-text-secondary mb-1">Sampai Tanggal</label>
+            <input id="alertFilterDateTo" type="date" class="fc-input w-full" />
+          </div>
+
+          <button id="alertResetFilterBtn" type="button" class="fc-btn fc-btn-secondary w-full">
+            Reset Filter
+          </button>
+        </div>
+      </section>
+
+      <div id="alertsLoadingState" aria-live="polite" class="hidden fc-panel fc-inset p-4 text-xs sm:text-sm font-semibold fc-text-secondary">
+        Memuat riwayat peringatan dari SQLite...
+      </div>
+
+      <div id="alertsErrorState" role="alert" class="hidden fc-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background-color: var(--kritis-bg); border-color: var(--kritis-btn-bg); color: var(--kritis-ink);">
+        <span id="alertsErrorText" class="text-xs sm:text-sm font-semibold">Gagal memuat riwayat peringatan.</span>
+        <button id="alertsRetryBtn" type="button" class="fc-btn fc-btn-danger shrink-0">Coba Lagi</button>
+      </div>
+
+      <section class="fc-panel overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="fc-table w-full text-left border-collapse">
+            <thead>
+              <tr class="text-xs font-bold">
+                <th class="py-3 px-4">ID</th>
+                <th class="py-3 px-4">Jenis Peringatan</th>
+                <th class="py-3 px-4">Prioritas</th>
+                <th class="py-3 px-4">Waktu Kejadian</th>
+                <th class="py-3 px-4">Nilai Sensor</th>
+                <th class="py-3 px-4">Status</th>
+                <th class="py-3 px-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="alertsTableBody" class="text-sm fc-tabular"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- PANEL 5: LAPORAN KONDISI BUAH                                    -->
+    <!-- ================================================================ -->
+    <div id="panel-reports" role="tabpanel" aria-labelledby="tab-reports" data-tab-panel="reports" class="hidden space-y-6">
+      <section class="fc-panel p-5 sm:p-6 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-extrabold fc-text-primary">Laporan Kondisi Buah</h2>
+            <p class="text-xs fc-text-secondary mt-0.5">Ringkasan pemantauan berbasis data aktual SQLite (hanya data sensor LIVE).</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="reportPreviewBtn" type="button" class="fc-btn fc-btn-primary">
+              Tampilkan Preview
+            </button>
+            <a id="reportExportCsvBtn" href="/api/reports/export?format=csv&range=24h" class="fc-btn fc-btn-secondary">
+              Unduh CSV
+            </a>
+            <a id="reportExportPdfBtn" href="/api/reports/export?format=pdf&range=24h" class="fc-btn fc-btn-secondary">
+              Ekspor PDF
+            </a>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div>
+            <label for="reportRangeSelect" class="block font-semibold fc-text-secondary mb-1">Periode Pemantauan</label>
+            <select id="reportRangeSelect" class="fc-select w-full font-medium">
+              <option value="1h">1 Jam Terakhir</option>
+              <option value="6h">6 Jam Terakhir</option>
+              <option value="24h" selected>24 Jam Terakhir</option>
+              <option value="7d">7 Hari Terakhir</option>
+              <option value="custom">Rentang Tanggal Kustom</option>
+            </select>
+          </div>
+          <div>
+            <label for="reportFruitSelect" class="block font-semibold fc-text-secondary mb-1">Profil Buah</label>
+            <select id="reportFruitSelect" class="fc-select w-full font-medium">
+              <option value="umum">Buah Umum</option>
+            </select>
+          </div>
+          <div id="reportCustomDateWrap" class="hidden sm:col-span-2 grid grid-cols-2 gap-2">
+            <div>
+              <label for="reportStartDate" class="block font-semibold fc-text-secondary mb-1">Tanggal Mulai</label>
+              <input id="reportStartDate" type="date" class="fc-input w-full" />
+            </div>
+            <div>
+              <label for="reportEndDate" class="block font-semibold fc-text-secondary mb-1">Tanggal Akhir</label>
+              <input id="reportEndDate" type="date" class="fc-input w-full" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div id="reportsLoadingState" aria-live="polite" class="hidden fc-panel fc-inset p-4 text-xs sm:text-sm font-semibold fc-text-secondary">
+        Menyusun ringkasan laporan dan statistik periode...
+      </div>
+
+      <div id="reportsErrorState" role="alert" class="hidden fc-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3" style="background-color: var(--kritis-bg); border-color: var(--kritis-btn-bg); color: var(--kritis-ink);">
+        <span id="reportsErrorText" class="text-xs sm:text-sm font-semibold">Gagal menyusun laporan.</span>
+        <button id="reportsRetryBtn" type="button" class="fc-btn fc-btn-danger shrink-0">Coba Lagi</button>
+      </div>
+
+      <!-- Preview Laporan -->
+      <section class="fc-panel p-5 sm:p-6 space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2 pb-4 border-b" style="border-color: var(--border-subtle);">
+          <div>
+            <h3 class="text-base font-extrabold fc-text-primary" id="repFruitName">Buah Umum</h3>
+            <p class="text-xs fc-text-secondary mt-0.5" id="repFruitParams">-</p>
+            <p class="text-xs fc-text-primary mt-1">Periode: <strong id="repPeriodLabel">24 Jam Terakhir</strong></p>
+          </div>
+          <span class="text-xs fc-text-secondary fc-tabular" id="repGeneratedAt">-</span>
+        </div>
+
+        <div id="repCompletenessBanner" class="rounded-lg px-4 py-3 text-xs" style="background-color: var(--waspada-bg); border: 1px solid var(--waspada-ink); color: var(--waspada-ink);">
+          <span id="repCompletenessText">Memuat data laporan...</span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs fc-tabular">
+          <div class="fc-inset p-3">
+            <span class="fc-text-secondary block">Rata-rata Suhu</span>
+            <strong id="repAvgTemp" class="text-base fc-text-primary">--</strong>
+          </div>
+          <div class="fc-inset p-3">
+            <span class="fc-text-secondary block">Min / Maks Suhu</span>
+            <strong id="repMinMaxTemp" class="text-sm fc-text-primary">--</strong>
+          </div>
+          <div class="fc-inset p-3">
+            <span class="fc-text-secondary block">Rata-rata RH</span>
+            <strong id="repAvgHumidity" class="text-base fc-text-primary">--</strong>
+          </div>
+          <div class="fc-inset p-3">
+            <span class="fc-text-secondary block">Skor Rata-rata</span>
+            <strong id="repAvgScore" class="text-base" style="color: var(--segar-ink);">--</strong>
+          </div>
+          <div class="fc-inset p-3">
+            <span class="fc-text-secondary block">Jumlah Peringatan</span>
+            <strong id="repAlertCount" class="text-base fc-text-primary">0</strong>
+          </div>
+          <div class="fc-inset p-3">
+            <span class="fc-text-secondary block">Total Sampel</span>
+            <strong id="repSampleCount" class="text-base fc-text-primary">0</strong>
+          </div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold fc-text-secondary mb-2">Bagaimana perubahan suhu dan skor selama periode laporan?</h4>
+          <div class="h-64 fc-inset p-3"><canvas id="reportTrendChart" role="img" aria-label="Grafik tren kondisi laporan"></canvas></div>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold fc-text-secondary mb-2">Riwayat Perubahan Status</h4>
+          <div class="overflow-x-auto fc-panel">
+            <table class="fc-table w-full text-left border-collapse">
+              <thead>
+                <tr class="text-xs font-bold">
+                  <th class="py-2.5 px-4">Waktu</th>
+                  <th class="py-2.5 px-4">Perubahan Status</th>
+                  <th class="py-2.5 px-4">Skor</th>
+                  <th class="py-2.5 px-4">Nilai Sensor</th>
+                </tr>
+              </thead>
+              <tbody id="repTransitionsBody" class="text-xs fc-tabular"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="fc-inset p-4">
+            <h4 class="text-xs font-bold fc-text-secondary mb-1">Kesimpulan Pemantauan</h4>
+            <p id="repConclusion" class="text-sm fc-text-primary leading-relaxed">-</p>
+          </div>
+          <div class="rounded-lg p-4" style="background-color: var(--waspada-bg); border: 1px solid var(--waspada-ink); color: var(--waspada-ink);">
+            <h4 class="text-xs font-bold mb-1">Batasan Analisis (Disclaimer)</h4>
+            <p id="repDisclaimer" class="text-xs leading-relaxed">-</p>
+          </div>
+        </div>
+      </section>
+    </div>
+
   </main>
 
-  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm"></div>
+  <!-- MODAL KONFIRMASI UNIVERSAL -->
+  <div id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle" class="hidden fixed inset-0 z-50 fc-modal-backdrop flex items-center justify-center p-4">
+    <div class="fc-modal-card max-w-md w-full p-6 space-y-4">
+      <h3 id="confirmModalTitle" class="text-base font-extrabold fc-text-primary">Konfirmasi</h3>
+      <p id="confirmModalMessage" class="text-sm fc-text-secondary leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirmModalCancel" type="button" class="fc-btn fc-btn-secondary">Batal</button>
+        <button id="confirmModalSubmit" type="button" class="fc-btn fc-btn-danger">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
 
-  <footer class="border-t border-slate-200 bg-white/70 py-4 text-center text-xs text-slate-500">
-    FreshCheck AI &bull; Sistem Monitoring Kesegaran Buah AIoT (ESP32 + DHT22 + DS18B20 + FastAPI + SQLite)
+  <!-- MODAL DETAIL PROFIL BUAH -->
+  <div id="profileDetailModal" role="dialog" aria-modal="true" aria-labelledby="profileDetailTitle" class="hidden fixed inset-0 z-50 fc-modal-backdrop flex items-center justify-center p-4">
+    <div class="fc-modal-card max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="profileDetailTitle" class="text-base font-extrabold fc-text-primary">Detail Parameter Profil Buah</h3>
+        <button id="profileDetailClose" type="button" class="fc-btn fc-btn-secondary">Tutup</button>
+      </div>
+      <div id="profileDetailBody"></div>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH / EDIT PROFIL BUAH -->
+  <div id="profileFormModal" role="dialog" aria-modal="true" aria-labelledby="profileFormTitle" class="hidden fixed inset-0 z-50 fc-modal-backdrop flex items-center justify-center p-4 overflow-y-auto">
+    <div class="fc-modal-card max-w-xl w-full p-6 space-y-4 my-8">
+      <h3 id="profileFormTitle" class="text-base font-extrabold fc-text-primary">Tambah Profil Buah</h3>
+      <div id="profileFormError" role="alert" class="hidden rounded-lg px-3 py-2 text-xs font-semibold" style="background-color: var(--kritis-bg); border: 1px solid var(--kritis-btn-bg); color: var(--kritis-ink);"></div>
+      <form id="profileForm" class="space-y-3 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="pfId" class="block font-semibold fc-text-secondary mb-1">Fruit ID (opsional)</label>
+            <input id="pfId" type="text" placeholder="mis. mangga" class="fc-input w-full" />
+          </div>
+          <div>
+            <label for="pfNama" class="block font-semibold fc-text-secondary mb-1">Nama Buah *</label>
+            <input id="pfNama" type="text" required placeholder="Nama buah" class="fc-input w-full" />
+          </div>
+          <div>
+            <label for="pfKategori" class="block font-semibold fc-text-secondary mb-1">Kategori *</label>
+            <input id="pfKategori" type="text" required placeholder="Buah Tropis" class="fc-input w-full" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="pfSuhuMin" class="block font-semibold fc-text-secondary mb-1">Suhu Min (°C) *</label>
+            <input id="pfSuhuMin" type="number" step="0.1" required class="fc-input w-full" />
+          </div>
+          <div>
+            <label for="pfSuhuMax" class="block font-semibold fc-text-secondary mb-1">Suhu Maks (°C) *</label>
+            <input id="pfSuhuMax" type="number" step="0.1" required class="fc-input w-full" />
+          </div>
+          <div>
+            <label for="pfSuhuMaksAman" class="block font-semibold fc-text-secondary mb-1">Maks Aman (°C) *</label>
+            <input id="pfSuhuMaksAman" type="number" step="0.1" required class="fc-input w-full" />
+          </div>
+          <div>
+            <label for="pfRhMin" class="block font-semibold fc-text-secondary mb-1">RH Min (%) *</label>
+            <input id="pfRhMin" type="number" step="0.5" required class="fc-input w-full" />
+          </div>
+          <div>
+            <label for="pfRhMax" class="block font-semibold fc-text-secondary mb-1">RH Maks (%) *</label>
+            <input id="pfRhMax" type="number" step="0.5" required class="fc-input w-full" />
+          </div>
+          <div>
+            <label for="pfSelisihTol" class="block font-semibold fc-text-secondary mb-1">Toleransi &Delta;T (°C) *</label>
+            <input id="pfSelisihTol" type="number" step="0.1" required class="fc-input w-full" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div>
+            <label for="pfChillingMin" class="block font-semibold fc-text-secondary mb-1">Chilling (°C)</label>
+            <input id="pfChillingMin" type="number" step="0.1" placeholder="Opsional" class="fc-input w-full" />
+          </div>
+          <div>
+            <label for="pfSegarMin" class="block font-semibold fc-text-secondary mb-1">Segar Min (hr)</label>
+            <input id="pfSegarMin" type="number" step="0.5" required class="fc-input w-full" />
+          </div>
+          <div>
+            <label for="pfSegarMax" class="block font-semibold fc-text-secondary mb-1">Segar Max (hr)</label>
+            <input id="pfSegarMax" type="number" step="0.5" required class="fc-input w-full" />
+          </div>
+          <div>
+            <label for="pfWaspadaMin" class="block font-semibold fc-text-secondary mb-1">Wasp. Min (hr)</label>
+            <input id="pfWaspadaMin" type="number" step="0.5" required class="fc-input w-full" />
+          </div>
+          <div>
+            <label for="pfWaspadaMax" class="block font-semibold fc-text-secondary mb-1">Wasp. Max (hr)</label>
+            <input id="pfWaspadaMax" type="number" step="0.5" required class="fc-input w-full" />
+          </div>
+        </div>
+
+        <div>
+          <label for="pfDeskripsi" class="block font-semibold fc-text-secondary mb-1">Deskripsi Singkat *</label>
+          <textarea id="pfDeskripsi" rows="2" required class="fc-textarea w-full"></textarea>
+        </div>
+        <div>
+          <label for="pfRekomendasi" class="block font-semibold fc-text-secondary mb-1">Rekomendasi Penyimpanan *</label>
+          <textarea id="pfRekomendasi" rows="2" required class="fc-textarea w-full"></textarea>
+        </div>
+
+        <label id="pfActiveWrap" for="pfIsActive" class="flex items-center gap-2 font-semibold fc-text-primary min-h-[44px]">
+          <input id="pfIsActive" type="checkbox" class="w-4 h-4" />
+          Langsung jadikan profil aktif
+        </label>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="profileFormCancel" type="button" class="fc-btn fc-btn-secondary">Batal</button>
+          <button type="submit" class="fc-btn fc-btn-primary">Simpan Profil</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DETAIL PERINGATAN -->
+  <div id="alertDetailModal" role="dialog" aria-modal="true" aria-labelledby="alertDetailTitle" class="hidden fixed inset-0 z-50 fc-modal-backdrop flex items-center justify-center p-4">
+    <div class="fc-modal-card max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="alertDetailTitle" class="text-base font-extrabold fc-text-primary">Detail Peringatan</h3>
+        <button id="alertDetailClose" type="button" class="fc-btn fc-btn-secondary">Tutup</button>
+      </div>
+      <div id="alertDetailBody"></div>
+      <div class="flex justify-end pt-1">
+        <button id="alertDetailMarkReadBtn" type="button" class="fc-btn fc-btn-primary">
+          Tandai Sudah Dibaca
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" aria-live="polite" aria-atomic="false" class="fixed bottom-4 right-4 z-50 space-y-2 max-w-sm"></div>
+
+  <footer class="fc-footer py-4 text-center text-xs">
+    FreshCheck AI: Sistem Monitoring Kondisi Penyimpanan Buah IoT (ESP32 + DHT22 + DS18B20 + FastAPI + SQLite)
   </footer>
 
-  <script src="/static/app.js"></script>
+  <script type="module" src="/static/app.js"></script>
 </body>
 </html>
